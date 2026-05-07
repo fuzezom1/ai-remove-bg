@@ -1,0 +1,1661 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>AI抠图大师 - 智能抠图，一键去背景</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@300;400;500;600;700;900&display=swap');
+
+        * { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+        body { font-family: 'Noto Sans SC', -apple-system, BlinkMacSystemFont, sans-serif; background: #000; overflow: hidden; }
+
+        /* Custom scrollbar */
+        ::-webkit-scrollbar { width: 0; height: 0; }
+
+        /* Phone frame */
+        .phone-frame {
+            width: 390px; height: 844px;
+            border-radius: 44px;
+            overflow: hidden;
+            position: relative;
+            background: #000;
+            box-shadow: 0 0 0 12px #1a1a1a, 0 0 0 14px #333, 0 25px 80px rgba(0,0,0,0.8);
+        }
+
+        /* Status bar */
+        .status-bar {
+            height: 54px; padding: 14px 28px 0;
+            display: flex; justify-content: space-between; align-items: center;
+            background: transparent; position: absolute; top: 0; left: 0; right: 0; z-index: 100;
+            color: white; font-size: 14px; font-weight: 600;
+        }
+
+        /* Dynamic Island */
+        .dynamic-island {
+            position: absolute; top: 12px; left: 50%; transform: translateX(-50%);
+            width: 126px; height: 37px; background: #000;
+            border-radius: 20px; z-index: 101;
+        }
+
+        /* Page container */
+        .page-container {
+            height: 100%; overflow-y: auto; overflow-x: hidden;
+            padding-bottom: 90px;
+            scroll-behavior: smooth;
+        }
+
+        /* Tab pages */
+        .tab-page { display: none; min-height: 100%; }
+        .tab-page.active { display: block; animation: fadeIn 0.35s cubic-bezier(0.25, 0.46, 0.45, 0.94); }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        /* Glass effect - Apple style */
+        .glass {
+            background: rgba(255,255,255,0.05);
+            backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px);
+            border: 1px solid rgba(255,255,255,0.1);
+        }
+        .glass-strong {
+            background: rgba(255,255,255,0.08);
+            backdrop-filter: blur(30px); -webkit-backdrop-filter: blur(30px);
+            border: 1px solid rgba(255,255,255,0.12);
+        }
+        .glass-card {
+            background: rgba(255,255,255,0.05);
+            backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px);
+            border: 1px solid rgba(255,255,255,0.1);
+            border-radius: 20px;
+            transition: all 0.3s cubic-bezier(0.25, 0.46, 0.45, 0.94);
+        }
+        .glass-card:hover {
+            background: rgba(255,255,255,0.08);
+            border-color: rgba(255,255,255,0.15);
+            transform: translateY(-2px);
+            box-shadow: 0 8px 32px rgba(0,0,0,0.3);
+        }
+        .glass-card:active {
+            transform: scale(0.98);
+        }
+
+        /* Apple Blue accent */
+        .accent-blue { color: #007AFF; }
+        .bg-accent { background: #007AFF; }
+        .gradient-accent { background: linear-gradient(135deg, #007AFF, #5856D6); }
+        .gradient-blue { background: linear-gradient(135deg, #007AFF, #00C6FF); }
+
+        /* Glow effects */
+        .glow-blue { box-shadow: 0 0 20px rgba(0,122,255,0.4), 0 0 40px rgba(0,122,255,0.2); }
+        .glow-text { text-shadow: 0 0 20px rgba(0,122,255,0.5); }
+
+        /* Bottom navigation - Apple style */
+        .bottom-nav {
+            position: absolute; bottom: 0; left: 0; right: 0;
+            height: 84px; padding-bottom: 20px;
+            background: rgba(0,0,0,0.8);
+            backdrop-filter: blur(30px); -webkit-backdrop-filter: blur(30px);
+            border-top: 1px solid rgba(255,255,255,0.1);
+            display: flex; align-items: center; justify-content: space-around;
+            z-index: 200;
+        }
+        .nav-item {
+            display: flex; flex-direction: column; align-items: center; gap: 4px;
+            color: rgba(255,255,255,0.4); font-size: 10px; cursor: pointer;
+            transition: all 0.3s cubic-bezier(0.25, 0.46, 0.45, 0.94);
+            padding: 6px 14px; border-radius: 14px;
+        }
+        .nav-item i { font-size: 22px; transition: all 0.3s cubic-bezier(0.25, 0.46, 0.45, 0.94); }
+        .nav-item.active { color: #007AFF; }
+        .nav-item.active i { transform: scale(1.1); text-shadow: 0 0 20px rgba(0,122,255,0.6); }
+        .nav-item.center-btn {
+            background: linear-gradient(135deg, #007AFF, #5856D6);
+            width: 52px; height: 52px; border-radius: 50%;
+            justify-content: center; color: white; margin-top: -20px;
+            box-shadow: 0 4px 20px rgba(0,122,255,0.5);
+        }
+        .nav-item.center-btn i { font-size: 22px; transform: none; }
+        .nav-item.center-btn span { display: none; }
+        .nav-item.center-btn:active { transform: scale(0.95); }
+
+        /* Search bar - Apple style */
+        .search-bar {
+            display: flex; align-items: center; gap: 10px;
+            padding: 12px 16px; border-radius: 14px;
+            background: rgba(255,255,255,0.05);
+            backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px);
+            border: 1px solid rgba(255,255,255,0.1);
+            margin: 0 16px; cursor: pointer;
+            transition: all 0.3s ease;
+        }
+        .search-bar:hover { 
+            background: rgba(255,255,255,0.08); 
+            border-color: rgba(0,122,255,0.3);
+        }
+        .search-bar:focus-within {
+            border-color: #007AFF;
+            box-shadow: 0 0 0 3px rgba(0,122,255,0.2);
+        }
+
+        /* Function grid */
+        .func-grid {
+            display: grid; grid-template-columns: repeat(3, 1fr);
+            gap: 12px; padding: 0 16px;
+        }
+        .func-item {
+            display: flex; flex-direction: column; align-items: center; gap: 10px;
+            padding: 20px 12px; border-radius: 20px; cursor: pointer;
+            transition: all 0.3s cubic-bezier(0.25, 0.46, 0.45, 0.94);
+            background: rgba(255,255,255,0.05);
+            backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px);
+            border: 1px solid rgba(255,255,255,0.08);
+        }
+        .func-item:hover { 
+            transform: translateY(-4px); 
+            background: rgba(255,255,255,0.08);
+            border-color: rgba(255,255,255,0.15);
+            box-shadow: 0 8px 32px rgba(0,0,0,0.3);
+        }
+        .func-item:active { transform: scale(0.96); }
+        .func-icon {
+            width: 50px; height: 50px; border-radius: 16px;
+            display: flex; align-items: center; justify-content: center;
+            font-size: 22px; color: white;
+        }
+        .func-item span { font-size: 13px; color: rgba(255,255,255,0.8); font-weight: 500; }
+
+        /* Waterfall layout */
+        .waterfall { columns: 2; column-gap: 10px; padding: 0 16px; }
+        .waterfall-item {
+            break-inside: avoid; margin-bottom: 10px; border-radius: 16px;
+            overflow: hidden; position: relative; cursor: pointer;
+            transition: all 0.3s cubic-bezier(0.25, 0.46, 0.45, 0.94);
+            background: rgba(255,255,255,0.05);
+            border: 1px solid rgba(255,255,255,0.08);
+        }
+        .waterfall-item:hover { 
+            transform: scale(1.02); 
+            border-color: rgba(0,122,255,0.3);
+        }
+        .waterfall-item img {
+            width: 100%; display: block; border-radius: 16px;
+        }
+        .waterfall-overlay {
+            position: absolute; bottom: 0; left: 0; right: 0;
+            padding: 30px 12px 12px;
+            background: linear-gradient(transparent, rgba(0,0,0,0.8));
+            border-radius: 0 0 16px 16px;
+        }
+
+        /* Upload area */
+        .upload-area {
+            border: 2px dashed rgba(0,122,255,0.4); border-radius: 24px;
+            padding: 40px 20px; text-align: center; cursor: pointer;
+            transition: all 0.3s cubic-bezier(0.25, 0.46, 0.45, 0.94);
+            position: relative; overflow: hidden;
+            background: rgba(255,255,255,0.03);
+        }
+        .upload-area:hover, .upload-area.dragover {
+            border-color: #007AFF; background: rgba(0,122,255,0.08);
+            box-shadow: 0 0 40px rgba(0,122,255,0.2);
+        }
+        .upload-area.dragover { transform: scale(1.02); }
+
+        /* Progress bar - Apple style */
+        .progress-bar {
+            height: 6px; border-radius: 3px; background: rgba(255,255,255,0.1);
+            overflow: hidden;
+        }
+        .progress-fill {
+            height: 100%; border-radius: 3px;
+            background: linear-gradient(90deg, #007AFF, #00C6FF);
+            transition: width 0.3s ease;
+        }
+
+        /* Toolbar */
+        .toolbar-item {
+            display: flex; flex-direction: column; align-items: center; gap: 4px;
+            cursor: pointer; padding: 10px 14px; border-radius: 14px;
+            transition: all 0.3s ease; color: rgba(255,255,255,0.5);
+        }
+        .toolbar-item:hover { color: white; background: rgba(255,255,255,0.08); }
+        .toolbar-item.active { color: #007AFF; background: rgba(0,122,255,0.15); }
+        .toolbar-item i { font-size: 20px; }
+        .toolbar-item span { font-size: 10px; }
+
+        /* Topic tags */
+        .topic-scroll { display: flex; gap: 8px; overflow-x: auto; padding: 0 16px; }
+        .topic-tag {
+            white-space: nowrap; padding: 8px 16px; border-radius: 20px;
+            font-size: 13px; cursor: pointer; transition: all 0.3s ease;
+            background: rgba(255,255,255,0.05); color: rgba(255,255,255,0.6);
+            border: 1px solid rgba(255,255,255,0.1);
+            backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
+        }
+        .topic-tag:hover {
+            background: rgba(255,255,255,0.1);
+            color: white;
+        }
+        .topic-tag.active {
+            background: linear-gradient(135deg, #007AFF, #5856D6);
+            color: white; border-color: transparent;
+            box-shadow: 0 4px 15px rgba(0,122,255,0.3);
+        }
+
+        /* Post card */
+        .post-card {
+            padding: 16px; 
+            border-bottom: 1px solid rgba(255,255,255,0.05);
+            transition: all 0.3s ease;
+        }
+        .post-card:hover { background: rgba(255,255,255,0.02); }
+
+        /* Chat item */
+        .chat-item {
+            display: flex; align-items: center; gap: 12px;
+            padding: 14px 16px; cursor: pointer;
+            transition: all 0.2s ease; 
+            border-bottom: 1px solid rgba(255,255,255,0.05);
+        }
+        .chat-item:hover { background: rgba(255,255,255,0.03); }
+        .chat-item:active { background: rgba(255,255,255,0.06); }
+
+        /* Avatar */
+        .avatar {
+            width: 48px; height: 48px; border-radius: 50%;
+            object-fit: cover; flex-shrink: 0;
+        }
+        .avatar-lg { width: 80px; height: 80px; }
+        .avatar-sm { width: 36px; height: 36px; }
+
+        /* Badge */
+        .badge {
+            position: absolute; top: -2px; right: -2px;
+            min-width: 18px; height: 18px; border-radius: 9px;
+            background: #FF3B30; color: white; font-size: 11px;
+            display: flex; align-items: center; justify-content: center;
+            padding: 0 5px; font-weight: 600;
+        }
+
+        /* Settings menu */
+        .settings-item {
+            display: flex; align-items: center; gap: 14px;
+            padding: 16px; cursor: pointer;
+            transition: all 0.2s ease;
+            border-bottom: 1px solid rgba(255,255,255,0.05);
+        }
+        .settings-item:hover { background: rgba(255,255,255,0.03); }
+        .settings-icon {
+            width: 38px; height: 38px; border-radius: 12px;
+            display: flex; align-items: center; justify-content: center;
+            font-size: 16px; color: white;
+        }
+
+        /* Floating button */
+        .fab {
+            position: absolute; bottom: 100px; right: 20px;
+            width: 56px; height: 56px; border-radius: 50%;
+            background: linear-gradient(135deg, #007AFF, #5856D6);
+            display: flex; align-items: center; justify-content: center;
+            color: white; font-size: 24px; cursor: pointer;
+            box-shadow: 0 4px 20px rgba(0,122,255,0.4);
+            transition: all 0.3s ease; z-index: 50;
+        }
+        .fab:hover { transform: scale(1.1); box-shadow: 0 6px 30px rgba(0,122,255,0.6); }
+        .fab:active { transform: scale(0.95); }
+
+        /* Color picker */
+        .color-option {
+            width: 32px; height: 32px; border-radius: 50%; cursor: pointer;
+            transition: all 0.2s ease; border: 3px solid transparent;
+        }
+        .color-option:hover { transform: scale(1.15); }
+        .color-option.active { border-color: #007AFF; box-shadow: 0 0 15px rgba(0,122,255,0.4); }
+
+        /* Notification dot */
+        .notif-dot {
+            width: 10px; height: 10px; border-radius: 50%;
+            background: #FF3B30; flex-shrink: 0;
+        }
+
+        /* Animations */
+        @keyframes float {
+            0%, 100% { transform: translateY(0); }
+            50% { transform: translateY(-8px); }
+        }
+        @keyframes pulse-glow {
+            0%, 100% { box-shadow: 0 0 20px rgba(0,122,255,0.3); }
+            50% { box-shadow: 0 0 40px rgba(0,122,255,0.6); }
+        }
+        @keyframes slideUp {
+            from { opacity: 0; transform: translateY(20px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        .animate-float { animation: float 3s ease-in-out infinite; }
+        .animate-pulse-glow { animation: pulse-glow 2s ease-in-out infinite; }
+        .animate-slide-up { animation: slideUp 0.5s ease forwards; }
+
+        /* Section title */
+        .section-title {
+            font-size: 18px; font-weight: 700; color: white;
+            padding: 20px 16px 12px;
+        }
+
+        /* Like animation */
+        .like-btn { transition: all 0.2s ease; }
+        .like-btn.liked { color: #FF3B30; }
+        .like-btn.liked i { animation: likeAnim 0.4s ease; }
+        @keyframes likeAnim {
+            0% { transform: scale(1); }
+            50% { transform: scale(1.3); }
+            100% { transform: scale(1); }
+        }
+
+        /* Notification card */
+        .notif-card {
+            display: flex; gap: 12px; padding: 14px 16px;
+            border-bottom: 1px solid rgba(255,255,255,0.05);
+            cursor: pointer; transition: all 0.2s ease;
+        }
+        .notif-card:hover { background: rgba(255,255,255,0.03); }
+        .notif-card.unread { background: rgba(0,122,255,0.05); }
+
+        /* My works grid */
+        .works-grid {
+            display: grid; grid-template-columns: repeat(3, 1fr);
+            gap: 4px; padding: 0 16px;
+        }
+        .works-item {
+            aspect-ratio: 1; border-radius: 12px; overflow: hidden;
+            cursor: pointer; transition: all 0.3s ease; position: relative;
+        }
+        .works-item:hover { opacity: 0.85; transform: scale(1.02); }
+        .works-item img { width: 100%; height: 100%; object-fit: cover; }
+
+        /* Checkerboard pattern for transparent background */
+        .checkerboard {
+            background: repeating-conic-gradient(#333 0% 25%, #222 0% 50%) 50% / 16px 16px;
+        }
+
+        /* Desktop centering */
+        @media (min-width: 500px) {
+            body {
+                display: flex; align-items: center; justify-content: center;
+                min-height: 100vh;
+                background: linear-gradient(135deg, #0a0a0a, #1a1a1a, #0a0a0a);
+            }
+            .phone-frame {
+                animation: slideUp 0.8s ease;
+            }
+        }
+
+        /* Responsive for smaller screens */
+        @media (max-width: 500px) {
+            .phone-frame {
+                width: 100vw; height: 100vh; border-radius: 0;
+                box-shadow: none;
+            }
+            .dynamic-island { display: none; }
+        }
+
+        /* Button styles */
+        .btn-primary {
+            background: linear-gradient(135deg, #007AFF, #5856D6);
+            color: white; font-weight: 600;
+            transition: all 0.3s ease;
+        }
+        .btn-primary:hover {
+            box-shadow: 0 4px 20px rgba(0,122,255,0.4);
+            transform: translateY(-1px);
+        }
+        .btn-primary:active {
+            transform: scale(0.98);
+        }
+        .btn-secondary {
+            background: rgba(255,255,255,0.08);
+            border: 1px solid rgba(255,255,255,0.15);
+            color: white; font-weight: 600;
+            transition: all 0.3s ease;
+        }
+        .btn-secondary:hover {
+            background: rgba(255,255,255,0.12);
+        }
+        .btn-secondary:active {
+            transform: scale(0.98);
+        }
+    </style>
+</head>
+<body>
+    <div class="phone-frame" id="app" style="background: #000;">
+        <!-- Dynamic Island -->
+        <div class="dynamic-island"></div>
+        
+        <!-- Status Bar -->
+        <div class="status-bar">
+            <span>9:41</span>
+            <div style="display:flex;gap:5px;align-items:center;">
+                <i class="fas fa-signal" style="font-size:12px;"></i>
+                <i class="fas fa-wifi" style="font-size:12px;"></i>
+                <i class="fas fa-battery-full" style="font-size:14px;"></i>
+            </div>
+        </div>
+
+        <!-- ==================== HOME PAGE ==================== -->
+        <div class="tab-page active" id="page-home">
+            <div class="page-container" style="padding-top:54px;">
+                <!-- Search Bar -->
+                <div style="padding:16px 0 12px;">
+                    <div class="search-bar" onclick="showToast('搜索功能开发中...')">
+                        <i class="fas fa-search" style="color:rgba(255,255,255,0.4);font-size:14px;"></i>
+                        <span style="color:rgba(255,255,255,0.35);font-size:14px;">搜索抠图模板、教程...</span>
+                    </div>
+                </div>
+
+                <!-- Function Grid -->
+                <div class="section-title" style="padding-top:8px;">常用工具</div>
+                <div class="func-grid">
+                    <div class="func-item" onclick="switchTab(1)">
+                        <div class="func-icon" style="background:linear-gradient(135deg,#007AFF,#00C6FF);"><i class="fas fa-camera"></i></div>
+                        <span>拍照抠图</span>
+                    </div>
+                    <div class="func-item" onclick="switchTab(1)">
+                        <div class="func-icon" style="background:linear-gradient(135deg,#5856D6,#AF52DE);"><i class="fas fa-images"></i></div>
+                        <span>相册抠图</span>
+                    </div>
+                    <div class="func-item" onclick="showToast('批量处理功能即将上线')">
+                        <div class="func-icon" style="background:linear-gradient(135deg,#FF9500,#FFCC00);"><i class="fas fa-layer-group"></i></div>
+                        <span>批量处理</span>
+                    </div>
+                    <div class="func-item" onclick="showToast('证件照功能即将上线')">
+                        <div class="func-icon" style="background:linear-gradient(135deg,#34C759,#30D158);"><i class="fas fa-id-card"></i></div>
+                        <span>证件照</span>
+                    </div>
+                    <div class="func-item" onclick="showToast('换背景功能即将上线')">
+                        <div class="func-icon" style="background:linear-gradient(135deg,#FF2D55,#FF375F);"><i class="fas fa-palette"></i></div>
+                        <span>换背景</span>
+                    </div>
+                    <div class="func-item" onclick="showToast('历史记录为空')">
+                        <div class="func-icon" style="background:linear-gradient(135deg,#64D2FF,#5AC8FA);"><i class="fas fa-clock-rotate-left"></i></div>
+                        <span>历史记录</span>
+                    </div>
+                </div>
+
+                <!-- Hot Works -->
+                <div style="display:flex;justify-content:space-between;align-items:center;padding:24px 16px 12px;">
+                    <span style="font-size:18px;font-weight:700;color:white;">热门作品</span>
+                    <span style="font-size:13px;color:rgba(255,255,255,0.5);cursor:pointer;" onclick="showMoreWorks()">查看更多 <i class="fas fa-chevron-right" style="font-size:11px;"></i></span>
+                </div>
+                <div class="waterfall" id="waterfall">
+                    <div class="waterfall-item glass-card" style="padding:0;">
+                        <img src="https://picsum.photos/seed/work1/300/400" alt="作品" style="height:180px;object-fit:cover;">
+                        <div class="waterfall-overlay">
+                            <div style="display:flex;align-items:center;gap:6px;">
+                                <img src="https://picsum.photos/seed/user1/60/60" class="avatar-sm" style="border-radius:50%;object-fit:cover;">
+                                <span style="font-size:12px;color:white;font-weight:500;">小美设计</span>
+                            </div>
+                            <div style="display:flex;gap:12px;margin-top:6px;font-size:11px;color:rgba(255,255,255,0.7);">
+                                <span><i class="fas fa-heart" style="color:#FF3B30;margin-right:3px;"></i>2.3k</span>
+                                <span><i class="fas fa-comment" style="margin-right:3px;"></i>128</span>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="waterfall-item glass-card" style="padding:0;">
+                        <img src="https://picsum.photos/seed/work2/300/280" alt="作品" style="height:130px;object-fit:cover;">
+                        <div class="waterfall-overlay">
+                            <div style="display:flex;align-items:center;gap:6px;">
+                                <img src="https://picsum.photos/seed/user2/60/60" class="avatar-sm" style="border-radius:50%;object-fit:cover;">
+                                <span style="font-size:12px;color:white;font-weight:500;">摄影达人</span>
+                            </div>
+                            <div style="display:flex;gap:12px;margin-top:6px;font-size:11px;color:rgba(255,255,255,0.7);">
+                                <span><i class="fas fa-heart" style="color:#FF3B30;margin-right:3px;"></i>1.8k</span>
+                                <span><i class="fas fa-comment" style="margin-right:3px;"></i>96</span>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="waterfall-item glass-card" style="padding:0;">
+                        <img src="https://picsum.photos/seed/work3/300/350" alt="作品" style="height:160px;object-fit:cover;">
+                        <div class="waterfall-overlay">
+                            <div style="display:flex;align-items:center;gap:6px;">
+                                <img src="https://picsum.photos/seed/user3/60/60" class="avatar-sm" style="border-radius:50%;object-fit:cover;">
+                                <span style="font-size:12px;color:white;font-weight:500;">创意工坊</span>
+                            </div>
+                            <div style="display:flex;gap:12px;margin-top:6px;font-size:11px;color:rgba(255,255,255,0.7);">
+                                <span><i class="fas fa-heart" style="color:#FF3B30;margin-right:3px;"></i>956</span>
+                                <span><i class="fas fa-comment" style="margin-right:3px;"></i>67</span>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="waterfall-item glass-card" style="padding:0;">
+                        <img src="https://picsum.photos/seed/work4/300/300" alt="作品" style="height:140px;object-fit:cover;">
+                        <div class="waterfall-overlay">
+                            <div style="display:flex;align-items:center;gap:6px;">
+                                <img src="https://picsum.photos/seed/user4/60/60" class="avatar-sm" style="border-radius:50%;object-fit:cover;">
+                                <span style="font-size:12px;color:white;font-weight:500;">设计师小林</span>
+                            </div>
+                            <div style="display:flex;gap:12px;margin-top:6px;font-size:11px;color:rgba(255,255,255,0.7);">
+                                <span><i class="fas fa-heart" style="color:#FF3B30;margin-right:3px;"></i>3.1k</span>
+                                <span><i class="fas fa-comment" style="margin-right:3px;"></i>245</span>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="waterfall-item glass-card" style="padding:0;">
+                        <img src="https://picsum.photos/seed/work5/300/260" alt="作品" style="height:120px;object-fit:cover;">
+                        <div class="waterfall-overlay">
+                            <div style="display:flex;align-items:center;gap:6px;">
+                                <img src="https://picsum.photos/seed/user5/60/60" class="avatar-sm" style="border-radius:50%;object-fit:cover;">
+                                <span style="font-size:12px;color:white;font-weight:500;">视觉艺术</span>
+                            </div>
+                            <div style="display:flex;gap:12px;margin-top:6px;font-size:11px;color:rgba(255,255,255,0.7);">
+                                <span><i class="fas fa-heart" style="color:#FF3B30;margin-right:3px;"></i>1.2k</span>
+                                <span><i class="fas fa-comment" style="margin-right:3px;"></i>89</span>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="waterfall-item glass-card" style="padding:0;">
+                        <img src="https://picsum.photos/seed/work6/300/380" alt="作品" style="height:170px;object-fit:cover;">
+                        <div class="waterfall-overlay">
+                            <div style="display:flex;align-items:center;gap:6px;">
+                                <img src="https://picsum.photos/seed/user6/60/60" class="avatar-sm" style="border-radius:50%;object-fit:cover;">
+                                <span style="font-size:12px;color:white;font-weight:500;">修图大师</span>
+                            </div>
+                            <div style="display:flex;gap:12px;margin-top:6px;font-size:11px;color:rgba(255,255,255,0.7);">
+                                <span><i class="fas fa-heart" style="color:#FF3B30;margin-right:3px;"></i>2.7k</span>
+                                <span><i class="fas fa-comment" style="margin-right:3px;"></i>178</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div style="height:20px;"></div>
+            </div>
+        </div>
+
+        <!-- ==================== TOOL PAGE ==================== -->
+        <div class="tab-page" id="page-tool">
+            <div class="page-container" style="padding-top:54px;">
+                <!-- Header -->
+                <div style="padding:16px;display:flex;justify-content:space-between;align-items:center;">
+                    <span style="font-size:22px;font-weight:700;color:white;">抠图工具</span>
+                    <div style="display:flex;gap:16px;">
+                        <i class="fas fa-rotate-left" style="color:rgba(255,255,255,0.5);font-size:18px;cursor:pointer;" onclick="showToast('已撤销')"></i>
+                        <i class="fas fa-rotate-right" style="color:rgba(255,255,255,0.5);font-size:18px;cursor:pointer;" onclick="showToast('已重做')"></i>
+                    </div>
+                </div>
+
+                <!-- Upload Area -->
+                <div style="padding:0 16px;">
+                    <input type="file" id="imageInput" accept="image/*" style="display:none;" onchange="handleImageSelect(event)">
+                    <div class="upload-area glass-card" id="uploadArea" onclick="document.getElementById('imageInput').click()">
+                        <div id="uploadContent">
+                            <div class="animate-float" style="margin-bottom:16px;">
+                                <i class="fas fa-cloud-arrow-up" style="font-size:48px;color:#007AFF;"></i>
+                            </div>
+                            <div style="font-size:16px;font-weight:600;color:white;margin-bottom:8px;">点击或拖拽上传图片</div>
+                            <div style="font-size:13px;color:rgba(255,255,255,0.4);">支持 JPG、PNG、WEBP 格式，最大 20MB</div>
+                            <div style="display:flex;gap:12px;justify-content:center;margin-top:20px;">
+                                <div class="btn-primary" style="padding:10px 24px;border-radius:22px;font-size:14px;cursor:pointer;" onclick="event.stopPropagation();document.getElementById('imageInput').click()">
+                                    <i class="fas fa-camera" style="margin-right:6px;"></i>拍照上传
+                                </div>
+                                <div class="btn-secondary" style="padding:10px 24px;border-radius:22px;font-size:14px;cursor:pointer;" onclick="event.stopPropagation();document.getElementById('imageInput').click()">
+                                    <i class="fas fa-folder-open" style="margin-right:6px;"></i>从相册选择
+                                </div>
+                            </div>
+                        </div>
+                        <div id="uploadedContent" style="display:none;">
+                            <img id="uploadedImage" src="" style="width:100%;border-radius:16px;margin-bottom:12px;" alt="已上传图片">
+                            <div style="display:flex;gap:8px;justify-content:center;">
+                                <span id="uploadStatus" style="padding:6px 14px;border-radius:14px;background:rgba(52,199,89,0.2);color:#34C759;font-size:13px;font-weight:500;"><i class="fas fa-check-circle" style="margin-right:4px;"></i>上传成功</span>
+                                <span style="padding:6px 14px;border-radius:14px;background:rgba(255,255,255,0.1);color:rgba(255,255,255,0.6);font-size:13px;cursor:pointer;" onclick="event.stopPropagation();resetUpload()"><i class="fas fa-xmark" style="margin-right:4px;"></i>重新上传</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Progress Section -->
+                <div id="progressSection" style="display:none;padding:16px;">
+                    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+                        <span style="font-size:14px;color:rgba(255,255,255,0.7);">AI 正在处理中...</span>
+                        <span style="font-size:14px;color:#007AFF;font-weight:600;" id="progressText">0%</span>
+                    </div>
+                    <div class="progress-bar">
+                        <div class="progress-fill" id="progressFill" style="width:0%;"></div>
+                    </div>
+                    <div style="font-size:12px;color:rgba(255,255,255,0.4);margin-top:8px;" id="progressHint">正在分析图片内容...</div>
+                </div>
+
+                <!-- Result Section -->
+                <div id="resultSection" style="display:none;padding:16px;">
+                    <div style="font-size:15px;font-weight:600;color:white;margin-bottom:12px;">
+                        <i class="fas fa-wand-magic-sparkles" style="margin-right:8px;color:#007AFF;"></i>抠图结果
+                    </div>
+                    <div class="glass-card" style="padding:12px;">
+                        <img id="resultImage" src="" style="width:100%;border-radius:16px;" class="checkerboard" alt="抠图结果">
+                    </div>
+                    <div style="display:flex;gap:12px;margin-top:16px;">
+                        <div class="btn-secondary" style="flex:1;padding:14px;border-radius:16px;text-align:center;cursor:pointer;font-size:14px;" onclick="downloadResult()">
+                            <i class="fas fa-download" style="margin-right:6px;"></i>下载图片
+                        </div>
+                        <div class="btn-primary" style="flex:1;padding:14px;border-radius:16px;text-align:center;cursor:pointer;font-size:14px;" onclick="saveToGallery()">
+                            <i class="fas fa-save" style="margin-right:6px;"></i>保存到相册
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Toolbar -->
+                <div style="padding:20px 0;">
+                    <div style="display:flex;justify-content:space-around;padding:0 8px;">
+                        <div class="toolbar-item active" onclick="selectTool(this)">
+                            <i class="fas fa-wand-magic-sparkles"></i>
+                            <span>智能抠图</span>
+                        </div>
+                        <div class="toolbar-item" onclick="selectTool(this)">
+                            <i class="fas fa-paintbrush"></i>
+                            <span>画笔</span>
+                        </div>
+                        <div class="toolbar-item" onclick="selectTool(this)">
+                            <i class="fas fa-eraser"></i>
+                            <span>橡皮擦</span>
+                        </div>
+                        <div class="toolbar-item" onclick="selectTool(this)">
+                            <i class="fas fa-crop-simple"></i>
+                            <span>裁剪</span>
+                        </div>
+                        <div class="toolbar-item" onclick="selectTool(this)">
+                            <i class="fas fa-sliders"></i>
+                            <span>调整</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Background Options -->
+                <div class="section-title">背景设置</div>
+                <div style="padding:0 16px;">
+                    <div class="glass-card" style="padding:16px;">
+                        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;">
+                            <span style="font-size:14px;color:rgba(255,255,255,0.7);">纯色背景</span>
+                            <i class="fas fa-chevron-right" style="font-size:11px;color:rgba(255,255,255,0.3);"></i>
+                        </div>
+                        <div style="display:flex;gap:12px;flex-wrap:wrap;">
+                            <div class="color-option active" style="background:transparent;border:3px solid rgba(255,255,255,0.3);" onclick="selectColor(this)" title="透明"></div>
+                            <div class="color-option" style="background:#ffffff;" onclick="selectColor(this)" title="白色"></div>
+                            <div class="color-option" style="background:#FF3B30;" onclick="selectColor(this)" title="红色"></div>
+                            <div class="color-option" style="background:#007AFF;" onclick="selectColor(this)" title="蓝色"></div>
+                            <div class="color-option" style="background:#34C759;" onclick="selectColor(this)" title="绿色"></div>
+                            <div class="color-option" style="background:#FFCC00;" onclick="selectColor(this)" title="黄色"></div>
+                            <div class="color-option" style="background:#AF52DE;" onclick="selectColor(this)" title="紫色"></div>
+                            <div class="color-option" style="background:#FF2D55;" onclick="selectColor(this)" title="粉色"></div>
+                        </div>
+                        <div style="display:flex;justify-content:space-between;align-items:center;margin-top:16px;padding-top:14px;border-top:1px solid rgba(255,255,255,0.08);">
+                            <span style="font-size:14px;color:rgba(255,255,255,0.7);">自定义背景图片</span>
+                            <div style="padding:8px 16px;border-radius:12px;background:rgba(0,122,255,0.2);color:#007AFF;font-size:13px;font-weight:500;cursor:pointer;" onclick="showToast('选择背景图片')">
+                                <i class="fas fa-image" style="margin-right:4px;"></i>选择图片
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Action Buttons -->
+                <div style="padding:24px 16px;display:flex;gap:12px;">
+                    <div class="btn-secondary" style="flex:1;padding:16px;border-radius:16px;text-align:center;cursor:pointer;font-size:15px;" onclick="showToast('预览已生成')">
+                        <i class="fas fa-eye" style="margin-right:6px;"></i>预览
+                    </div>
+                    <div class="btn-primary" style="flex:2;padding:16px;border-radius:16px;text-align:center;cursor:pointer;font-size:15px;box-shadow:0 4px 20px rgba(0,122,255,0.3);" onclick="simulateSave()">
+                        <i class="fas fa-download" style="margin-right:6px;"></i>保存到相册
+                    </div>
+                </div>
+                <div style="padding:0 16px 24px;">
+                    <div class="btn-secondary" style="padding:16px;border-radius:16px;text-align:center;cursor:pointer;font-size:15px;width:100%;" onclick="showToast('分享链接已复制')">
+                        <i class="fas fa-share-nodes" style="margin-right:6px;"></i>分享给朋友
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- ==================== COMMUNITY PAGE ==================== -->
+        <div class="tab-page" id="page-community">
+            <div class="page-container" style="padding-top:54px;">
+                <!-- Header -->
+                <div style="padding:16px;display:flex;justify-content:space-between;align-items:center;">
+                    <span style="font-size:22px;font-weight:700;color:white;">创作社区</span>
+                    <i class="fas fa-bell" style="color:rgba(255,255,255,0.5);font-size:18px;cursor:pointer;" onclick="showToast('暂无新通知')"></i>
+                </div>
+
+                <!-- Topic Tags -->
+                <div class="topic-scroll" style="padding-bottom:8px;">
+                    <div class="topic-tag active" onclick="selectTopic(this)">推荐</div>
+                    <div class="topic-tag" onclick="selectTopic(this)"><i class="fas fa-fire" style="margin-right:4px;color:#FF9500;"></i>热门</div>
+                    <div class="topic-tag" onclick="selectTopic(this)">人像抠图</div>
+                    <div class="topic-tag" onclick="selectTopic(this)">商品抠图</div>
+                    <div class="topic-tag" onclick="selectTopic(this)">证件照</div>
+                    <div class="topic-tag" onclick="selectTopic(this)">创意合成</div>
+                    <div class="topic-tag" onclick="selectTopic(this)">换背景</div>
+                    <div class="topic-tag" onclick="selectTopic(this)">教程</div>
+                </div>
+
+                <!-- Posts -->
+                <div id="postList">
+                    <!-- Post 1 -->
+                    <div class="post-card">
+                        <div style="display:flex;align-items:center;gap:12px;margin-bottom:14px;">
+                            <img src="https://picsum.photos/seed/avatar1/80/80" class="avatar" style="object-fit:cover;" alt="头像">
+                            <div style="flex:1;">
+                                <div style="font-size:15px;font-weight:600;color:white;">设计师小王</div>
+                                <div style="font-size:12px;color:rgba(255,255,255,0.4);">2小时前</div>
+                            </div>
+                            <i class="fas fa-ellipsis" style="color:rgba(255,255,255,0.4);cursor:pointer;"></i>
+                        </div>
+                        <div style="font-size:15px;color:rgba(255,255,255,0.85);line-height:1.6;margin-bottom:14px;">
+                            分享一个超棒的抠图效果！用AI抠图大师处理的产品图，边缘非常自然，完全不需要手动修图了 <span style="color:#007AFF;">#产品抠图</span> <span style="color:#007AFF;">#AI抠图</span>
+                        </div>
+                        <div class="glass-card" style="overflow:hidden;margin-bottom:14px;padding:0;">
+                            <img src="https://picsum.photos/seed/post1/600/400" style="width:100%;display:block;" alt="帖子图片">
+                        </div>
+                        <div style="display:flex;justify-content:space-between;align-items:center;">
+                            <div style="display:flex;gap:24px;">
+                                <div class="like-btn" onclick="toggleLike(this)" style="cursor:pointer;display:flex;align-items:center;gap:6px;color:rgba(255,255,255,0.5);font-size:14px;">
+                                    <i class="far fa-heart"></i><span>2,386</span>
+                                </div>
+                                <div style="cursor:pointer;display:flex;align-items:center;gap:6px;color:rgba(255,255,255,0.5);font-size:14px;" onclick="showToast('评论功能开发中')">
+                                    <i class="far fa-comment"></i><span>186</span>
+                                </div>
+                                <div style="cursor:pointer;display:flex;align-items:center;gap:6px;color:rgba(255,255,255,0.5);font-size:14px;" onclick="showToast('已收藏')">
+                                    <i class="far fa-bookmark"></i><span>92</span>
+                                </div>
+                            </div>
+                            <div style="cursor:pointer;color:rgba(255,255,255,0.5);font-size:16px;" onclick="showToast('分享链接已复制')">
+                                <i class="fas fa-share-nodes"></i>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Post 2 -->
+                    <div class="post-card">
+                        <div style="display:flex;align-items:center;gap:12px;margin-bottom:14px;">
+                            <img src="https://picsum.photos/seed/avatar2/80/80" class="avatar" style="object-fit:cover;" alt="头像">
+                            <div style="flex:1;">
+                                <div style="display:flex;align-items:center;gap:6px;">
+                                    <span style="font-size:15px;font-weight:600;color:white;">摄影工作室</span>
+                                    <span style="padding:3px 10px;border-radius:12px;background:linear-gradient(135deg,#007AFF,#5856D6);font-size:10px;color:white;font-weight:600;">认证</span>
+                                </div>
+                                <div style="font-size:12px;color:rgba(255,255,255,0.4);">5小时前</div>
+                            </div>
+                            <i class="fas fa-ellipsis" style="color:rgba(255,255,255,0.4);cursor:pointer;"></i>
+                        </div>
+                        <div style="font-size:15px;color:rgba(255,255,255,0.85);line-height:1.6;margin-bottom:14px;">
+                            证件照一键换底色教程来啦！红底蓝底白底随意切换，再也不用去照相馆了 <span style="color:#007AFF;">#证件照</span> <span style="color:#007AFF;">#换背景</span>
+                        </div>
+                        <div class="glass-card" style="overflow:hidden;margin-bottom:14px;padding:0;">
+                            <img src="https://picsum.photos/seed/post2/600/350" style="width:100%;display:block;" alt="帖子图片">
+                        </div>
+                        <div style="display:flex;justify-content:space-between;align-items:center;">
+                            <div style="display:flex;gap:24px;">
+                                <div class="like-btn liked" onclick="toggleLike(this)" style="cursor:pointer;display:flex;align-items:center;gap:6px;color:#FF3B30;font-size:14px;">
+                                    <i class="fas fa-heart"></i><span>5,128</span>
+                                </div>
+                                <div style="cursor:pointer;display:flex;align-items:center;gap:6px;color:rgba(255,255,255,0.5);font-size:14px;" onclick="showToast('评论功能开发中')">
+                                    <i class="far fa-comment"></i><span>423</span>
+                                </div>
+                                <div style="cursor:pointer;display:flex;align-items:center;gap:6px;color:rgba(255,255,255,0.5);font-size:14px;" onclick="showToast('已收藏')">
+                                    <i class="fas fa-bookmark" style="color:#FFCC00;"></i><span>267</span>
+                                </div>
+                            </div>
+                            <div style="cursor:pointer;color:rgba(255,255,255,0.5);font-size:16px;" onclick="showToast('分享链接已复制')">
+                                <i class="fas fa-share-nodes"></i>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Post 3 -->
+                    <div class="post-card">
+                        <div style="display:flex;align-items:center;gap:12px;margin-bottom:14px;">
+                            <img src="https://picsum.photos/seed/avatar3/80/80" class="avatar" style="object-fit:cover;" alt="头像">
+                            <div style="flex:1;">
+                                <div style="font-size:15px;font-weight:600;color:white;">电商美工小李</div>
+                                <div style="font-size:12px;color:rgba(255,255,255,0.4);">昨天</div>
+                            </div>
+                            <i class="fas fa-ellipsis" style="color:rgba(255,255,255,0.4);cursor:pointer;"></i>
+                        </div>
+                        <div style="font-size:15px;color:rgba(255,255,255,0.85);line-height:1.6;margin-bottom:14px;">
+                            批量处理了200张商品图，效率提升了10倍不止！这个工具真的太好用了 <span style="color:#007AFF;">#批量抠图</span> <span style="color:#007AFF;">#电商运营</span>
+                        </div>
+                        <div style="display:flex;gap:8px;margin-bottom:14px;">
+                            <div style="flex:1;border-radius:12px;overflow:hidden;" class="glass-card">
+                                <img src="https://picsum.photos/seed/post3a/300/300" style="width:100%;display:block;" alt="帖子图片">
+                            </div>
+                            <div style="flex:1;border-radius:12px;overflow:hidden;" class="glass-card">
+                                <img src="https://picsum.photos/seed/post3b/300/300" style="width:100%;display:block;" alt="帖子图片">
+                            </div>
+                            <div style="flex:1;border-radius:12px;overflow:hidden;" class="glass-card">
+                                <img src="https://picsum.photos/seed/post3c/300/300" style="width:100%;display:block;" alt="帖子图片">
+                            </div>
+                        </div>
+                        <div style="display:flex;justify-content:space-between;align-items:center;">
+                            <div style="display:flex;gap:24px;">
+                                <div class="like-btn" onclick="toggleLike(this)" style="cursor:pointer;display:flex;align-items:center;gap:6px;color:rgba(255,255,255,0.5);font-size:14px;">
+                                    <i class="far fa-heart"></i><span>892</span>
+                                </div>
+                                <div style="cursor:pointer;display:flex;align-items:center;gap:6px;color:rgba(255,255,255,0.5);font-size:14px;" onclick="showToast('评论功能开发中')">
+                                    <i class="far fa-comment"></i><span>56</span>
+                                </div>
+                                <div style="cursor:pointer;display:flex;align-items:center;gap:6px;color:rgba(255,255,255,0.5);font-size:14px;" onclick="showToast('已收藏')">
+                                    <i class="far fa-bookmark"></i><span>134</span>
+                                </div>
+                            </div>
+                            <div style="cursor:pointer;color:rgba(255,255,255,0.5);font-size:16px;" onclick="showToast('分享链接已复制')">
+                                <i class="fas fa-share-nodes"></i>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div style="height:80px;"></div>
+            </div>
+
+            <!-- FAB -->
+            <div class="fab animate-pulse-glow" onclick="openCommunityPublish()">
+                <i class="fas fa-plus"></i>
+            </div>
+        </div>
+
+        <!-- ==================== MESSAGE PAGE ==================== -->
+        <div class="tab-page" id="page-message">
+            <div class="page-container" style="padding-top:54px;">
+                <!-- Header -->
+                <div style="padding:16px;display:flex;justify-content:space-between;align-items:center;">
+                    <span style="font-size:22px;font-weight:700;color:white;">消息</span>
+                    <i class="fas fa-user-plus" style="color:rgba(255,255,255,0.5);font-size:18px;cursor:pointer;" onclick="showToast('添加好友功能开发中')"></i>
+                </div>
+
+                <!-- Search -->
+                <div style="padding:0 16px 16px;">
+                    <div class="search-bar" style="margin:0;" onclick="showToast('搜索联系人...')">
+                        <i class="fas fa-search" style="color:rgba(255,255,255,0.4);font-size:14px;"></i>
+                        <span style="color:rgba(255,255,255,0.35);font-size:14px;">搜索联系人</span>
+                    </div>
+                </div>
+
+                <!-- System Notifications -->
+                <div style="padding:0 16px 10px;">
+                    <span style="font-size:12px;color:rgba(255,255,255,0.4);font-weight:600;letter-spacing:1px;">系统通知</span>
+                </div>
+                <div class="notif-card unread" onclick="showToast('查看通知详情')">
+                    <div style="width:44px;height:44px;border-radius:14px;background:linear-gradient(135deg,#007AFF,#5856D6);display:flex;align-items:center;justify-content:center;flex-shrink:0;">
+                        <i class="fas fa-gift" style="color:white;font-size:18px;"></i>
+                    </div>
+                    <div style="flex:1;min-width:0;">
+                        <div style="display:flex;justify-content:space-between;align-items:center;">
+                            <span style="font-size:15px;font-weight:600;color:white;">会员特权</span>
+                            <span style="font-size:12px;color:rgba(255,255,255,0.4);">刚刚</span>
+                        </div>
+                        <div style="font-size:14px;color:rgba(255,255,255,0.5);margin-top:3px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">恭喜您获得7天VIP体验资格，快来领取吧！</div>
+                    </div>
+                    <div class="notif-dot" style="margin-left:10px;"></div>
+                </div>
+                <div class="notif-card unread" onclick="showToast('查看通知详情')">
+                    <div style="width:44px;height:44px;border-radius:14px;background:linear-gradient(135deg,#FF2D55,#FF375F);display:flex;align-items:center;justify-content:center;flex-shrink:0;">
+                        <i class="fas fa-heart" style="color:white;font-size:18px;"></i>
+                    </div>
+                    <div style="flex:1;min-width:0;">
+                        <div style="display:flex;justify-content:space-between;align-items:center;">
+                            <span style="font-size:15px;font-weight:600;color:white;">点赞通知</span>
+                            <span style="font-size:12px;color:rgba(255,255,255,0.4);">10分钟前</span>
+                        </div>
+                        <div style="font-size:14px;color:rgba(255,255,255,0.5);margin-top:3px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">设计师小王等12人赞了你的作品</div>
+                    </div>
+                    <div class="notif-dot" style="margin-left:10px;"></div>
+                </div>
+                <div class="notif-card" onclick="showToast('查看通知详情')">
+                    <div style="width:44px;height:44px;border-radius:14px;background:linear-gradient(135deg,#5AC8FA,#64D2FF);display:flex;align-items:center;justify-content:center;flex-shrink:0;">
+                        <i class="fas fa-comment-dots" style="color:white;font-size:18px;"></i>
+                    </div>
+                    <div style="flex:1;min-width:0;">
+                        <div style="display:flex;justify-content:space-between;align-items:center;">
+                            <span style="font-size:15px;font-weight:600;color:white;">评论回复</span>
+                            <span style="font-size:12px;color:rgba(255,255,255,0.4);">1小时前</span>
+                        </div>
+                        <div style="font-size:14px;color:rgba(255,255,255,0.5);margin-top:3px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">摄影工作室回复了你的评论</div>
+                    </div>
+                </div>
+
+                <!-- Chat List -->
+                <div style="padding:20px 16px 10px;">
+                    <span style="font-size:12px;color:rgba(255,255,255,0.4);font-weight:600;letter-spacing:1px;">聊天消息</span>
+                </div>
+                <div class="chat-item" onclick="showToast('打开聊天')">
+                    <div style="position:relative;">
+                        <img src="https://picsum.photos/seed/chat1/80/80" class="avatar" style="object-fit:cover;" alt="头像">
+                        <div style="position:absolute;bottom:0;right:0;width:14px;height:14px;border-radius:50%;background:#34C759;border:3px solid #000;"></div>
+                    </div>
+                    <div style="flex:1;min-width:0;">
+                        <div style="display:flex;justify-content:space-between;align-items:center;">
+                            <span style="font-size:15px;font-weight:600;color:white;">设计师小王</span>
+                            <span style="font-size:12px;color:rgba(255,255,255,0.4);">刚刚</span>
+                        </div>
+                        <div style="font-size:14px;color:rgba(255,255,255,0.4);margin-top:3px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">你那个抠图效果是怎么做的？教教我</div>
+                    </div>
+                    <div style="min-width:20px;height:20px;border-radius:10px;background:#FF3B30;display:flex;align-items:center;justify-content:center;font-size:11px;color:white;font-weight:600;">3</div>
+                </div>
+                <div class="chat-item" onclick="showToast('打开聊天')">
+                    <div style="position:relative;">
+                        <img src="https://picsum.photos/seed/chat2/80/80" class="avatar" style="object-fit:cover;" alt="头像">
+                    </div>
+                    <div style="flex:1;min-width:0;">
+                        <div style="display:flex;justify-content:space-between;align-items:center;">
+                            <span style="font-size:15px;font-weight:600;color:white;">摄影工作室</span>
+                            <span style="font-size:12px;color:rgba(255,255,255,0.4);">15分钟前</span>
+                        </div>
+                        <div style="font-size:14px;color:rgba(255,255,255,0.4);margin-top:3px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">合作方案已经发给你了，看一下</div>
+                    </div>
+                    <div style="min-width:20px;height:20px;border-radius:10px;background:#FF3B30;display:flex;align-items:center;justify-content:center;font-size:11px;color:white;font-weight:600;">1</div>
+                </div>
+                <div class="chat-item" onclick="showToast('打开聊天')">
+                    <div style="position:relative;">
+                        <img src="https://picsum.photos/seed/chat3/80/80" class="avatar" style="object-fit:cover;" alt="头像">
+                        <div style="position:absolute;bottom:0;right:0;width:14px;height:14px;border-radius:50%;background:#34C759;border:3px solid #000;"></div>
+                    </div>
+                    <div style="flex:1;min-width:0;">
+                        <div style="display:flex;justify-content:space-between;align-items:center;">
+                            <span style="font-size:15px;font-weight:600;color:white;">电商美工小李</span>
+                            <span style="font-size:12px;color:rgba(255,255,255,0.4);">昨天</span>
+                        </div>
+                        <div style="font-size:14px;color:rgba(255,255,255,0.4);margin-top:3px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">好的，那我们明天再聊</div>
+                    </div>
+                </div>
+                <div class="chat-item" onclick="showToast('打开聊天')">
+                    <div style="position:relative;">
+                        <img src="https://picsum.photos/seed/chat4/80/80" class="avatar" style="object-fit:cover;" alt="头像">
+                    </div>
+                    <div style="flex:1;min-width:0;">
+                        <div style="display:flex;justify-content:space-between;align-items:center;">
+                            <span style="font-size:15px;font-weight:600;color:white;">创意工坊</span>
+                            <span style="font-size:12px;color:rgba(255,255,255,0.4);">周一</span>
+                        </div>
+                        <div style="font-size:14px;color:rgba(255,255,255,0.4);margin-top:3px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">[图片] 看看这个效果怎么样</div>
+                    </div>
+                </div>
+                <div class="chat-item" onclick="showToast('打开聊天')">
+                    <div style="position:relative;">
+                        <img src="https://picsum.photos/seed/chat5/80/80" class="avatar" style="object-fit:cover;" alt="头像">
+                    </div>
+                    <div style="flex:1;min-width:0;">
+                        <div style="display:flex;justify-content:space-between;align-items:center;">
+                            <span style="font-size:15px;font-weight:600;color:white;">修图大师</span>
+                            <span style="font-size:12px;color:rgba(255,255,255,0.4);">上周</span>
+                        </div>
+                        <div style="font-size:14px;color:rgba(255,255,255,0.4);margin-top:3px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">新版本更新了，快去试试</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- ==================== PROFILE PAGE ==================== -->
+        <div class="tab-page" id="page-profile">
+            <div class="page-container" style="padding-top:54px;">
+                <!-- Profile Header -->
+                <div style="padding:24px 16px;position:relative;overflow:hidden;">
+                    <!-- Background decoration -->
+                    <div style="position:absolute;top:-60px;right:-60px;width:240px;height:240px;border-radius:50%;background:radial-gradient(circle,rgba(0,122,255,0.15),transparent 70%);filter:blur(40px);"></div>
+                    <div style="position:absolute;bottom:-30px;left:-30px;width:160px;height:160px;border-radius:50%;background:radial-gradient(circle,rgba(88,86,214,0.15),transparent 70%);filter:blur(40px);"></div>
+
+                    <div style="display:flex;align-items:center;gap:18px;position:relative;z-index:1;">
+                        <div style="position:relative;">
+                            <img src="https://picsum.photos/seed/myavatar/160/160" class="avatar-lg" style="border:4px solid rgba(0,122,255,0.5);object-fit:cover;" alt="我的头像">
+                            <div style="position:absolute;bottom:2px;right:2px;width:26px;height:26px;border-radius:50%;background:linear-gradient(135deg,#007AFF,#5856D6);display:flex;align-items:center;justify-content:center;border:3px solid #000;">
+                                <i class="fas fa-crown" style="font-size:10px;color:#FFCC00;"></i>
+                            </div>
+                        </div>
+                        <div style="flex:1;">
+                            <div style="display:flex;align-items:center;gap:10px;">
+                                <span style="font-size:20px;font-weight:700;color:white;">创意达人</span>
+                                <span style="padding:3px 10px;border-radius:12px;background:linear-gradient(135deg,#007AFF,#5856D6);font-size:11px;color:white;font-weight:600;">VIP</span>
+                            </div>
+                            <div style="font-size:13px;color:rgba(255,255,255,0.4);margin-top:5px;">ID: 2024001</div>
+                            <div style="font-size:14px;color:rgba(255,255,255,0.6);margin-top:8px;">用创意点亮每一张图片</div>
+                        </div>
+                    </div>
+
+                    <!-- Stats -->
+                    <div class="glass-card" style="margin-top:24px;padding:16px 0;display:flex;position:relative;z-index:1;">
+                        <div style="flex:1;text-align:center;">
+                            <div style="font-size:22px;font-weight:700;color:white;">128</div>
+                            <div style="font-size:12px;color:rgba(255,255,255,0.4);margin-top:4px;">作品</div>
+                        </div>
+                        <div style="width:1px;background:rgba(255,255,255,0.08);"></div>
+                        <div style="flex:1;text-align:center;">
+                            <div style="font-size:22px;font-weight:700;color:white;">2.6k</div>
+                            <div style="font-size:12px;color:rgba(255,255,255,0.4);margin-top:4px;">粉丝</div>
+                        </div>
+                        <div style="width:1px;background:rgba(255,255,255,0.08);"></div>
+                        <div style="flex:1;text-align:center;">
+                            <div style="font-size:22px;font-weight:700;color:white;">356</div>
+                            <div style="font-size:12px;color:rgba(255,255,255,0.4);margin-top:4px;">关注</div>
+                        </div>
+                        <div style="width:1px;background:rgba(255,255,255,0.08);"></div>
+                        <div style="flex:1;text-align:center;">
+                            <div style="font-size:22px;font-weight:700;color:white;">18.5k</div>
+                            <div style="font-size:12px;color:rgba(255,255,255,0.4);margin-top:4px;">获赞</div>
+                        </div>
+                    </div>
+
+                    <!-- Edit Profile Button -->
+                    <div style="margin-top:18px;display:flex;gap:12px;position:relative;z-index:1;">
+                        <div class="btn-primary" style="flex:1;padding:12px;border-radius:14px;text-align:center;cursor:pointer;font-size:14px;" onclick="showToast('编辑资料功能开发中')">
+                            <i class="fas fa-pen" style="margin-right:6px;font-size:12px;"></i>编辑资料
+                        </div>
+                        <div class="btn-secondary" style="padding:12px 18px;border-radius:14px;cursor:pointer;font-size:14px;" onclick="showToast('分享名片')">
+                            <i class="fas fa-share-nodes"></i>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- VIP Card -->
+                <div style="padding:0 16px;margin-bottom:8px;">
+                    <div class="glass-card" style="padding:18px;display:flex;align-items:center;justify-content:space-between;cursor:pointer;background:linear-gradient(135deg,rgba(0,122,255,0.15),rgba(88,86,214,0.1));border-color:rgba(0,122,255,0.2);" onclick="showToast('VIP会员中心')">
+                        <div style="display:flex;align-items:center;gap:14px;">
+                            <i class="fas fa-crown" style="font-size:26px;color:#FFCC00;"></i>
+                            <div>
+                                <div style="font-size:15px;font-weight:600;color:white;">VIP会员</div>
+                                <div style="font-size:12px;color:rgba(255,255,255,0.5);">剩余 23 天</div>
+                            </div>
+                        </div>
+                        <div style="padding:8px 18px;border-radius:14px;background:linear-gradient(135deg,#FFCC00,#FF9500);color:#000;font-size:13px;font-weight:700;">续费</div>
+                    </div>
+                </div>
+
+                <!-- My Works -->
+                <div style="display:flex;justify-content:space-between;align-items:center;padding:20px 16px 14px;">
+                    <span style="font-size:18px;font-weight:700;color:white;">我的作品</span>
+                    <span style="font-size:13px;color:rgba(255,255,255,0.5);cursor:pointer;" onclick="showToast('查看全部作品')">全部 <i class="fas fa-chevron-right" style="font-size:11px;"></i></span>
+                </div>
+                <div class="works-grid">
+                    <div class="works-item" onclick="showToast('查看作品详情')">
+                        <img src="https://picsum.photos/seed/work1/300/300" alt="我的作品">
+                    </div>
+                    <div class="works-item" onclick="showToast('查看作品详情')">
+                        <img src="https://picsum.photos/seed/work2/300/300" alt="我的作品">
+                    </div>
+                    <div class="works-item" onclick="showToast('查看作品详情')">
+                        <img src="https://picsum.photos/seed/work3/300/300" alt="我的作品">
+                    </div>
+                    <div class="works-item" onclick="showToast('查看作品详情')">
+                        <img src="https://picsum.photos/seed/work4/300/300" alt="我的作品">
+                    </div>
+                    <div class="works-item" onclick="showToast('查看作品详情')">
+                        <img src="https://picsum.photos/seed/work5/300/300" alt="我的作品">
+                    </div>
+                    <div class="works-item" onclick="showToast('查看作品详情')">
+                        <img src="https://picsum.photos/seed/work6/300/300" alt="我的作品">
+                    </div>
+                </div>
+
+                <!-- Settings Menu -->
+                <div style="padding:20px 0;">
+                    <div class="settings-item" onclick="showToast('我的收藏')">
+                        <div class="settings-icon" style="background:linear-gradient(135deg,#FF3B30,#FF6961);">
+                            <i class="fas fa-heart"></i>
+                        </div>
+                        <span style="flex:1;font-size:15px;color:rgba(255,255,255,0.85);">我的收藏</span>
+                        <div style="display:flex;align-items:center;gap:10px;">
+                            <span style="font-size:13px;color:rgba(255,255,255,0.3);">86</span>
+                            <i class="fas fa-chevron-right" style="font-size:12px;color:rgba(255,255,255,0.2);"></i>
+                        </div>
+                    </div>
+                    <div class="settings-item" onclick="showToast('我的下载')">
+                        <div class="settings-icon" style="background:linear-gradient(135deg,#007AFF,#5AC8FA);">
+                            <i class="fas fa-download"></i>
+                        </div>
+                        <span style="flex:1;font-size:15px;color:rgba(255,255,255,0.85);">我的下载</span>
+                        <i class="fas fa-chevron-right" style="font-size:12px;color:rgba(255,255,255,0.2);"></i>
+                    </div>
+                    <div class="settings-item" onclick="showToast('存储管理')">
+                        <div class="settings-icon" style="background:linear-gradient(135deg,#34C759,#30D158);">
+                            <i class="fas fa-hard-drive"></i>
+                        </div>
+                        <span style="flex:1;font-size:15px;color:rgba(255,255,255,0.85);">存储管理</span>
+                        <div style="display:flex;align-items:center;gap:10px;">
+                            <span style="font-size:13px;color:rgba(255,255,255,0.3);">1.2 GB / 5 GB</span>
+                            <i class="fas fa-chevron-right" style="font-size:12px;color:rgba(255,255,255,0.2);"></i>
+                        </div>
+                    </div>
+                    <div class="settings-item" onclick="showToast('帮助与反馈')">
+                        <div class="settings-icon" style="background:linear-gradient(135deg,#FF9500,#FFCC00);">
+                            <i class="fas fa-circle-question"></i>
+                        </div>
+                        <span style="flex:1;font-size:15px;color:rgba(255,255,255,0.85);">帮助与反馈</span>
+                        <i class="fas fa-chevron-right" style="font-size:12px;color:rgba(255,255,255,0.2);"></i>
+                    </div>
+                    <div class="settings-item" onclick="showToast('设置页面')">
+                        <div class="settings-icon" style="background:linear-gradient(135deg,#5856D6,#AF52DE);">
+                            <i class="fas fa-gear"></i>
+                        </div>
+                        <span style="flex:1;font-size:15px;color:rgba(255,255,255,0.85);">设置</span>
+                        <i class="fas fa-chevron-right" style="font-size:12px;color:rgba(255,255,255,0.2);"></i>
+                    </div>
+                    <div class="settings-item" onclick="showToast('关于我们')">
+                        <div class="settings-icon" style="background:linear-gradient(135deg,#64D2FF,#5AC8FA);">
+                            <i class="fas fa-info-circle"></i>
+                        </div>
+                        <span style="flex:1;font-size:15px;color:rgba(255,255,255,0.85);">关于我们</span>
+                        <div style="display:flex;align-items:center;gap:10px;">
+                            <span style="font-size:13px;color:rgba(255,255,255,0.3);">v2.4.1</span>
+                            <i class="fas fa-chevron-right" style="font-size:12px;color:rgba(255,255,255,0.2);"></i>
+                        </div>
+                    </div>
+                </div>
+                <div style="height:20px;"></div>
+            </div>
+        </div>
+
+        <!-- ==================== BOTTOM NAVIGATION ==================== -->
+        <div class="bottom-nav">
+            <div class="nav-item active" onclick="switchTab(0)" data-tab="0">
+                <i class="fas fa-house"></i>
+                <span>首页</span>
+            </div>
+            <div class="nav-item" onclick="switchTab(1)" data-tab="1">
+                <i class="fas fa-wand-magic-sparkles"></i>
+                <span>抠图</span>
+            </div>
+            <div class="nav-item center-btn" onclick="showPublishOptions()" data-tab="2">
+                <i class="fas fa-plus"></i>
+                <span>发布</span>
+            </div>
+            <div class="nav-item" onclick="switchTab(3)" data-tab="3" style="position:relative;">
+                <i class="fas fa-comment-dots"></i>
+                <span>消息</span>
+                <div class="badge" style="top:0;right:6px;">4</div>
+            </div>
+            <div class="nav-item" onclick="switchTab(4)" data-tab="4">
+                <i class="fas fa-user"></i>
+                <span>我的</span>
+            </div>
+        </div>
+
+        <!-- Toast Notification -->
+        <div id="toast" style="position:absolute;top:70px;left:50%;transform:translateX(-50%) translateY(-20px);padding:12px 28px;border-radius:16px;background:rgba(30,30,30,0.95);backdrop-filter:blur(20px);color:white;font-size:14px;font-weight:500;opacity:0;transition:all 0.3s cubic-bezier(0.25, 0.46, 0.45, 0.94);z-index:300;pointer-events:none;white-space:nowrap;border:1px solid rgba(255,255,255,0.1);">
+        </div>
+
+        <!-- Publish Options Modal -->
+        <div id="publishOptionsModal" style="position:absolute;top:0;left:0;right:0;bottom:0;background:rgba(0,0,0,0.85);backdrop-filter:blur(20px);z-index:250;display:none;opacity:0;transition:opacity 0.3s ease;">
+            <div style="height:100%;display:flex;flex-direction:column;justify-content:flex-end;">
+                <div style="background:rgba(20,20,20,0.98);border-radius:28px 28px 0 0;padding:24px 16px 44px;transform:translateY(100%);transition:transform 0.4s cubic-bezier(0.25, 0.46, 0.45, 0.94);" id="publishOptionsContent">
+                    <div style="width:40px;height:5px;background:rgba(255,255,255,0.2);border-radius:3px;margin:0 auto 24px;"></div>
+                    <div style="font-size:20px;font-weight:700;color:white;margin-bottom:24px;text-align:center;">选择发布方式</div>
+                    <div style="display:flex;gap:14px;">
+                        <div class="glass-card" style="flex:1;padding:24px;text-align:center;cursor:pointer;" onclick="selectPublishOption('camera')">
+                            <div style="width:60px;height:60px;border-radius:50%;background:linear-gradient(135deg,#007AFF,#5856D6);display:flex;align-items:center;justify-content:center;margin:0 auto 14px;">
+                                <i class="fas fa-camera" style="font-size:26px;color:white;"></i>
+                            </div>
+                            <div style="font-size:15px;font-weight:600;color:white;">拍照</div>
+                            <div style="font-size:12px;color:rgba(255,255,255,0.4);margin-top:5px;">拍摄新照片</div>
+                        </div>
+                        <div class="glass-card" style="flex:1;padding:24px;text-align:center;cursor:pointer;" onclick="selectPublishOption('album')">
+                            <div style="width:60px;height:60px;border-radius:50%;background:linear-gradient(135deg,#FF2D55,#FF375F);display:flex;align-items:center;justify-content:center;margin:0 auto 14px;">
+                                <i class="fas fa-images" style="font-size:26px;color:white;"></i>
+                            </div>
+                            <div style="font-size:15px;font-weight:600;color:white;">从相册选择</div>
+                            <div style="font-size:12px;color:rgba(255,255,255,0.4);margin-top:5px;">选择已有照片</div>
+                        </div>
+                        <div class="glass-card" style="flex:1;padding:24px;text-align:center;cursor:pointer;" onclick="selectPublishOption('publish')">
+                            <div style="width:60px;height:60px;border-radius:50%;background:linear-gradient(135deg,#34C759,#30D158);display:flex;align-items:center;justify-content:center;margin:0 auto 14px;">
+                                <i class="fas fa-pen-to-square" style="font-size:26px;color:white;"></i>
+                            </div>
+                            <div style="font-size:15px;font-weight:600;color:white;">发布作品</div>
+                            <div style="font-size:12px;color:rgba(255,255,255,0.4);margin-top:5px;">发布到社区</div>
+                        </div>
+                    </div>
+                    <div style="margin-top:18px;padding:16px;border-radius:16px;background:rgba(255,255,255,0.05);border:1px solid rgba(255,255,255,0.1);text-align:center;cursor:pointer;" onclick="closePublishOptionsModal()">
+                        <span style="font-size:15px;color:rgba(255,255,255,0.6);">取消</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Community Publish Modal -->
+        <div id="communityPublishModal" style="position:absolute;top:0;left:0;right:0;bottom:0;background:rgba(0,0,0,0.95);backdrop-filter:blur(20px);z-index:260;display:none;opacity:0;transition:opacity 0.3s ease;">
+            <div style="height:100%;display:flex;flex-direction:column;">
+                <!-- Modal Header -->
+                <div style="padding:54px 16px 16px;display:flex;justify-content:space-between;align-items:center;">
+                    <span style="font-size:20px;font-weight:700;color:white;">发布作品</span>
+                    <div style="display:flex;gap:14px;align-items:center;">
+                        <div class="btn-primary" style="padding:10px 24px;border-radius:20px;font-size:15px;cursor:pointer;" onclick="submitCommunityPost()">
+                            发布
+                        </div>
+                        <div style="width:36px;height:36px;border-radius:50%;background:rgba(255,255,255,0.1);display:flex;align-items:center;justify-content:center;cursor:pointer;" onclick="closeCommunityPublishModal()">
+                            <i class="fas fa-xmark" style="color:rgba(255,255,255,0.8);font-size:18px;"></i>
+                        </div>
+                    </div>
+                </div>
+                <!-- Publish Content -->
+                <div style="flex:1;overflow-y:auto;padding:0 16px 100px;">
+                    <!-- Image Selection -->
+                    <div style="margin-bottom:18px;">
+                        <div style="font-size:14px;color:rgba(255,255,255,0.6);margin-bottom:10px;">选择图片</div>
+                        <div style="display:flex;gap:10px;flex-wrap:wrap;" id="publishImagePreview">
+                            <div class="glass-card" style="width:100px;height:100px;display:flex;align-items:center;justify-content:center;cursor:pointer;border:2px dashed rgba(0,122,255,0.4);" onclick="selectPublishImage()">
+                                <div style="text-align:center;">
+                                    <i class="fas fa-plus" style="font-size:26px;color:#007AFF;"></i>
+                                    <div style="font-size:11px;color:rgba(255,255,255,0.4);margin-top:5px;">添加图片</div>
+                                </div>
+                            </div>
+                        </div>
+                        <input type="file" id="publishImageInput" accept="image/*" style="display:none;" onchange="handlePublishImageSelect(event)">
+                    </div>
+                    <!-- Description -->
+                    <div style="margin-bottom:18px;">
+                        <div style="font-size:14px;color:rgba(255,255,255,0.6);margin-bottom:10px;">添加描述</div>
+                        <textarea id="publishDescription" placeholder="分享你的创作故事..." style="width:100%;height:110px;padding:14px;border-radius:16px;background:rgba(255,255,255,0.05);border:1px solid rgba(255,255,255,0.1);color:white;font-size:15px;resize:none;outline:none;font-family:inherit;" onfocus="this.style.borderColor='rgba(0,122,255,0.5)'" onblur="this.style.borderColor='rgba(255,255,255,0.1)'"></textarea>
+                    </div>
+                    <!-- Topic Selection -->
+                    <div style="margin-bottom:18px;">
+                        <div style="font-size:14px;color:rgba(255,255,255,0.6);margin-bottom:10px;">选择话题</div>
+                        <div style="display:flex;gap:10px;flex-wrap:wrap;" id="publishTopicTags">
+                            <div class="topic-tag" onclick="togglePublishTopic(this)" data-topic="人像抠图">#人像抠图</div>
+                            <div class="topic-tag" onclick="togglePublishTopic(this)" data-topic="商品抠图">#商品抠图</div>
+                            <div class="topic-tag" onclick="togglePublishTopic(this)" data-topic="证件照">#证件照</div>
+                            <div class="topic-tag" onclick="togglePublishTopic(this)" data-topic="创意合成">#创意合成</div>
+                            <div class="topic-tag" onclick="togglePublishTopic(this)" data-topic="换背景">#换背景</div>
+                            <div class="topic-tag" onclick="togglePublishTopic(this)" data-topic="AI抠图">#AI抠图</div>
+                        </div>
+                    </div>
+                    <!-- Additional Options -->
+                    <div class="glass-card" style="padding:18px;">
+                        <div style="display:flex;justify-content:space-between;align-items:center;padding:14px 0;border-bottom:1px solid rgba(255,255,255,0.08);cursor:pointer;" onclick="showToast('选择位置功能开发中')">
+                            <div style="display:flex;align-items:center;gap:12px;">
+                                <i class="fas fa-location-dot" style="color:rgba(255,255,255,0.5);"></i>
+                                <span style="font-size:15px;color:rgba(255,255,255,0.8);">添加位置</span>
+                            </div>
+                            <i class="fas fa-chevron-right" style="font-size:13px;color:rgba(255,255,255,0.3);"></i>
+                        </div>
+                        <div style="display:flex;justify-content:space-between;align-items:center;padding:14px 0;cursor:pointer;" onclick="showToast('@好友功能开发中')">
+                            <div style="display:flex;align-items:center;gap:12px;">
+                                <i class="fas fa-at" style="color:rgba(255,255,255,0.5);"></i>
+                                <span style="font-size:15px;color:rgba(255,255,255,0.8);">@好友</span>
+                            </div>
+                            <i class="fas fa-chevron-right" style="font-size:13px;color:rgba(255,255,255,0.3);"></i>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // ===== Tab Switching =====
+        const pages = ['page-home', 'page-tool', 'page-community', 'page-message', 'page-profile'];
+        const navItems = document.querySelectorAll('.nav-item');
+
+        function switchTab(index) {
+            // Hide all pages
+            pages.forEach(id => document.getElementById(id).classList.remove('active'));
+            // Show target page
+            document.getElementById(pages[index]).classList.add('active');
+
+            // Update nav
+            navItems.forEach((item, i) => {
+                item.classList.remove('active');
+                if (parseInt(item.dataset.tab) === index) {
+                    item.classList.add('active');
+                }
+            });
+
+            // Scroll to top
+            const container = document.querySelector('.tab-page.active .page-container');
+            if (container) container.scrollTop = 0;
+        }
+
+        // ===== Toast Notification =====
+        let toastTimer;
+        function showToast(message) {
+            const toast = document.getElementById('toast');
+            toast.textContent = message;
+            toast.style.opacity = '1';
+            toast.style.transform = 'translateX(-50%) translateY(0)';
+            clearTimeout(toastTimer);
+            toastTimer = setTimeout(() => {
+                toast.style.opacity = '0';
+                toast.style.transform = 'translateX(-50%) translateY(-20px)';
+            }, 2000);
+        }
+
+        // ===== Image Upload & Background Removal =====
+        let currentOriginalImage = null;
+        let currentResultImage = null;
+
+        function handleImageSelect(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+
+            // Validate file type
+            if (!file.type.startsWith('image/')) {
+                showToast('请选择有效的图片文件');
+                return;
+            }
+
+            // Validate file size (max 20MB)
+            if (file.size > 20 * 1024 * 1024) {
+                showToast('图片大小不能超过 20MB');
+                return;
+            }
+
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                currentOriginalImage = e.target.result;
+                showUploadedImage(e.target.result);
+                callRemoveBgAPI(e.target.result);
+            };
+            reader.onerror = function() {
+                showToast('读取图片失败');
+            };
+            reader.readAsDataURL(file);
+        }
+
+        function showUploadedImage(imageSrc) {
+            const uploadContent = document.getElementById('uploadContent');
+            const uploadedContent = document.getElementById('uploadedContent');
+            const uploadedImage = document.getElementById('uploadedImage');
+            const progressSection = document.getElementById('progressSection');
+            const resultSection = document.getElementById('resultSection');
+
+            // Hide result section when new image is uploaded
+            resultSection.style.display = 'none';
+            currentResultImage = null;
+
+            uploadContent.style.display = 'none';
+            uploadedContent.style.display = 'block';
+            uploadedImage.src = imageSrc;
+            progressSection.style.display = 'block';
+
+            // Reset progress
+            document.getElementById('progressFill').style.width = '0%';
+            document.getElementById('progressText').textContent = '0%';
+            document.getElementById('progressHint').textContent = 'AI正在处理...';
+            document.getElementById('progressHint').style.color = 'rgba(255,255,255,0.4)';
+
+            // Update status
+            const uploadStatus = document.getElementById('uploadStatus');
+            uploadStatus.innerHTML = '<i class="fas fa-spinner fa-spin" style="margin-right:4px;"></i>处理中...';
+            uploadStatus.style.background = 'rgba(0,122,255,0.2)';
+            uploadStatus.style.color = '#007AFF';
+        }
+
+        async function callRemoveBgAPI(imageData) {
+            console.log('[抠图API] 开始处理图片...');
+            const fill = document.getElementById('progressFill');
+            const text = document.getElementById('progressText');
+            const hint = document.getElementById('progressHint');
+            const uploadStatus = document.getElementById('uploadStatus');
+
+            // Simulate progress while waiting for API
+            let progress = 0;
+            const progressInterval = setInterval(() => {
+                if (progress < 90) {
+                    progress += Math.random() * 10 + 2;
+                    if (progress > 90) progress = 90;
+                    fill.style.width = progress + '%';
+                    text.textContent = Math.round(progress) + '%';
+                }
+            }, 300);
+
+            try {
+                // 验证图片数据
+                if (!imageData) {
+                    console.error('[抠图API] 错误：图片数据为空');
+                    throw new Error('图片数据为空');
+                }
+
+                // 将 base64 转换为 Blob
+                const base64Response = await fetch(imageData);
+                const blob = await base64Response.blob();
+                
+                // 创建 FormData
+                const formData = new FormData();
+                formData.append('image', blob, 'image.png');
+
+                console.log('[抠图API] 发送请求到 http://127.0.0.1:5000/api/remove-bg');
+                
+                // 调用抠图 API
+                const response = await fetch('http://127.0.0.1:5000/api/remove-bg', {
+                    method: 'POST',
+                    body: formData
+                });
+
+                clearInterval(progressInterval);
+
+                if (!response.ok) {
+                    const errorText = await response.text();
+                    console.error('[抠图API] 服务器错误:', response.status, errorText);
+                    throw new Error(`服务器错误: ${response.status}`);
+                }
+
+                // 获取处理后的图片
+                const resultBlob = await response.blob();
+                const resultUrl = URL.createObjectURL(resultBlob);
+                
+                console.log('[抠图API] 抠图成功!');
+                
+                // 更新进度到100%
+                fill.style.width = '100%';
+                text.textContent = '100%';
+                hint.textContent = '抠图完成!';
+                hint.style.color = '#34C759';
+
+                // 更新状态
+                uploadStatus.innerHTML = '<i class="fas fa-check-circle" style="margin-right:4px;"></i>处理完成';
+                uploadStatus.style.background = 'rgba(52,199,89,0.2)';
+                uploadStatus.style.color = '#34C759';
+
+                // 显示结果
+                currentResultImage = resultUrl;
+                document.getElementById('resultImage').src = resultUrl;
+                document.getElementById('resultSection').style.display = 'block';
+                
+                // 隐藏进度条
+                setTimeout(() => {
+                    document.getElementById('progressSection').style.display = 'none';
+                }, 1000);
+
+            } catch (error) {
+                clearInterval(progressInterval);
+                console.error('[抠图API] 错误:', error);
+                
+                // 更新状态为错误
+                fill.style.width = '100%';
+                text.textContent = '失败';
+                hint.textContent = '处理失败: ' + error.message;
+                hint.style.color = '#FF3B30';
+                
+                uploadStatus.innerHTML = '<i class="fas fa-exclamation-circle" style="margin-right:4px;"></i>处理失败';
+                uploadStatus.style.background = 'rgba(255,59,48,0.2)';
+                uploadStatus.style.color = '#FF3B30';
+                
+                showToast('抠图失败，请重试');
+            }
+        }
+
+        function resetUpload() {
+            document.getElementById('uploadContent').style.display = 'block';
+            document.getElementById('uploadedContent').style.display = 'none';
+            document.getElementById('progressSection').style.display = 'none';
+            document.getElementById('resultSection').style.display = 'none';
+            document.getElementById('imageInput').value = '';
+            currentOriginalImage = null;
+            currentResultImage = null;
+        }
+
+        function downloadResult() {
+            if (!currentResultImage) {
+                showToast('没有可下载的图片');
+                return;
+            }
+            
+            const link = document.createElement('a');
+            link.href = currentResultImage;
+            link.download = 'removed-bg-' + Date.now() + '.png';
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+            showToast('图片已下载');
+        }
+
+        function saveToGallery() {
+            showToast('已保存到相册');
+        }
+
+        function simulateSave() {
+            showToast('已保存到相册');
+        }
+
+        // ===== Toolbar =====
+        function selectTool(element) {
+            document.querySelectorAll('.toolbar-item').forEach(item => item.classList.remove('active'));
+            element.classList.add('active');
+        }
+
+        // ===== Color Selection =====
+        function selectColor(element) {
+            document.querySelectorAll('.color-option').forEach(item => item.classList.remove('active'));
+            element.classList.add('active');
+        }
+
+        // ===== Topic Selection =====
+        function selectTopic(element) {
+            document.querySelectorAll('.topic-tag').forEach(item => item.classList.remove('active'));
+            element.classList.add('active');
+        }
+
+        // ===== Like Toggle =====
+        function toggleLike(element) {
+            element.classList.toggle('liked');
+            const icon = element.querySelector('i');
+            if (element.classList.contains('liked')) {
+                icon.classList.remove('far');
+                icon.classList.add('fas');
+            } else {
+                icon.classList.remove('fas');
+                icon.classList.add('far');
+            }
+        }
+
+        // ===== Publish Options Modal =====
+        function showPublishOptions() {
+            const modal = document.getElementById('publishOptionsModal');
+            const content = document.getElementById('publishOptionsContent');
+            modal.style.display = 'block';
+            setTimeout(() => {
+                modal.style.opacity = '1';
+                content.style.transform = 'translateY(0)';
+            }, 10);
+        }
+
+        function closePublishOptionsModal() {
+            const modal = document.getElementById('publishOptionsModal');
+            const content = document.getElementById('publishOptionsContent');
+            modal.style.opacity = '0';
+            content.style.transform = 'translateY(100%)';
+            setTimeout(() => {
+                modal.style.display = 'none';
+            }, 300);
+        }
+
+        function selectPublishOption(option) {
+            closePublishOptionsModal();
+            if (option === 'camera' || option === 'album') {
+                switchTab(1);
+                setTimeout(() => {
+                    document.getElementById('imageInput').click();
+                }, 300);
+            } else if (option === 'publish') {
+                openCommunityPublish();
+            }
+        }
+
+        // ===== Community Publish Modal =====
+        function openCommunityPublish() {
+            const modal = document.getElementById('communityPublishModal');
+            modal.style.display = 'block';
+            setTimeout(() => {
+                modal.style.opacity = '1';
+            }, 10);
+        }
+
+        function closeCommunityPublishModal() {
+            const modal = document.getElementById('communityPublishModal');
+            modal.style.opacity = '0';
+            setTimeout(() => {
+                modal.style.display = 'none';
+            }, 300);
+        }
+
+        function selectPublishImage() {
+            document.getElementById('publishImageInput').click();
+        }
+
+        function handlePublishImageSelect(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                const preview = document.getElementById('publishImagePreview');
+                const addBtn = preview.querySelector('.glass-card');
+                const imgContainer = document.createElement('div');
+                imgContainer.className = 'glass-card';
+                imgContainer.style.cssText = 'width:100px;height:100px;overflow:hidden;position:relative;padding:0;';
+                imgContainer.innerHTML = `
+                    <img src="${e.target.result}" style="width:100%;height:100%;object-fit:cover;">
+                    <div style="position:absolute;top:4px;right:4px;width:20px;height:20px;border-radius:50%;background:rgba(0,0,0,0.6);display:flex;align-items:center;justify-content:center;cursor:pointer;" onclick="this.parentElement.remove()">
+                        <i class="fas fa-xmark" style="color:white;font-size:12px;"></i>
+                    </div>
+                `;
+                preview.insertBefore(imgContainer, addBtn);
+            };
+            reader.readAsDataURL(file);
+        }
+
+        function togglePublishTopic(element) {
+            element.classList.toggle('active');
+        }
+
+        function submitCommunityPost() {
+            showToast('发布成功！');
+            closeCommunityPublishModal();
+        }
+
+        // ===== More Works Modal =====
+        function showMoreWorks() {
+            showToast('查看更多作品');
+        }
+
+        // ===== Drag and Drop =====
+        const uploadArea = document.getElementById('uploadArea');
+        
+        uploadArea.addEventListener('dragover', (e) => {
+            e.preventDefault();
+            uploadArea.classList.add('dragover');
+        });
+
+        uploadArea.addEventListener('dragleave', () => {
+            uploadArea.classList.remove('dragover');
+        });
+
+        uploadArea.addEventListener('drop', (e) => {
+            e.preventDefault();
+            uploadArea.classList.remove('dragover');
+            const file = e.dataTransfer.files[0];
+            if (file && file.type.startsWith('image/')) {
+                const reader = new FileReader();
+                reader.onload = (event) => {
+                    currentOriginalImage = event.target.result;
+                    showUploadedImage(event.target.result);
+                    callRemoveBgAPI(event.target.result);
+                };
+                reader.readAsDataURL(file);
+            }
+        });
+    </script>
+</body>
+</html>
